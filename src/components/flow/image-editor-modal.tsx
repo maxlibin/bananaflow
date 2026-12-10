@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import dynamic from "next/dynamic";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
@@ -10,6 +10,9 @@ import { StyleSheetManager } from "styled-components";
 import { cn } from "../../lib/utils";
 import { useCanvasHost } from "../canvas-host/context";
 import type { GenerationFeature } from "../../lib/host/features";
+import type { AdvancedOperationResult } from "../../lib/advanced-node-pipeline";
+import { buildMarkedCopy, resolutionForImage } from "../../lib/marked-copy";
+import { RegionEditBar, type RegionEditChoice } from "./region-edit-bar";
 
 // Inline constants to avoid importing the full module at the top level
 // (react-filerobot-image-editor accesses `window` on import)
@@ -19,7 +22,53 @@ const TABS = {
   FILTERS: "Filters" as const,
   FINETUNE: "Finetune" as const,
   RESIZE: "Resize" as const,
+  AI: "AI" as const,
 };
+
+// Renames filerobot's object-removal brush, which drives our AI tools.
+const AI_TOOL_TRANSLATIONS = {
+  aiTab: "AI tools",
+  objectRemovalTool: "Select object",
+  objectRemovalApplyButton: "Apply",
+  objectRemovalApplyingText: "Working on the marked object",
+  objectRemovalCancelConfirmationHint: "Are you sure you want to stop editing",
+  objectRemovalCancelConfirmationHintCompletion: "?",
+};
+
+// What filerobot passes to ObjectRemoval.onSubmitDraw at runtime; its .d.ts
+// lists only `attrs` and `updateOriginalSourceFns`.
+type ObjectRemovalSubmit = {
+  getMaskedImage: (type: "toDataURL") => string;
+  cancellationSignal: AbortSignal;
+  updateOriginalSourceFns: { loadAndSetOriginalSource: (source: string) => Promise<void> };
+};
+
+// Fetches an image into a blob URL so the editor canvas can read its pixels,
+// trying the proxy routes when the direct URL is cross-origin. Returns the
+// URL itself when every attempt fails.
+async function resolveLocalImageUrl(imageUrl: string, signal: AbortSignal): Promise<string> {
+  const candidates = [imageUrl];
+  if (!imageUrl.startsWith("blob:") && !imageUrl.startsWith("data:")) {
+    candidates.push(`/api/download-asset?url=${encodeURIComponent(imageUrl)}`);
+    candidates.push(`/_next/image?url=${encodeURIComponent(imageUrl)}&w=2048&q=100`);
+  }
+  for (const candidate of candidates) {
+    try {
+      const response = await fetch(candidate, { signal });
+      if (!response.ok) continue;
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) continue;
+      return URL.createObjectURL(blob);
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+  return imageUrl;
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
 const TOOLS = { CROP: "Crop" as const };
 const shouldForwardProp = (propName: string, target: unknown) =>
   typeof target !== "string" || isPropValid(propName);
@@ -74,6 +123,17 @@ export function ImageEditorModal({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [localSource, setLocalSource] = useState<string | null>(null);
 
+  // AI tools: the remote and local URLs of the image the editor currently
+  // holds, which change after every AI step.
+  const regionResolutions = canvasHost.models.regionEditResolutions;
+  const [regionChoice, setRegionChoice] = useState<RegionEditChoice | null>(null);
+  const [regionError, setRegionError] = useState<string | null>(null);
+  const regionChoiceRef = useRef<RegionEditChoice | null>(null);
+  const currentRemoteUrl = useRef(imageUrl);
+  const currentLocalUrl = useRef<string | null>(null);
+  const resultBlobUrls = useRef<string[]>([]);
+  regionChoiceRef.current = regionChoice;
+
   // Convert cross-origin image to a local blob URL so the canvas can access pixels
   useEffect(() => {
     if (!open || !imageUrl) {
@@ -83,58 +143,113 @@ export function ImageEditorModal({
     let cancelled = false;
     const controller = new AbortController();
 
-    const loadAsBlobUrl = async (sourceUrl: string) => {
-      const response = await fetch(sourceUrl, { signal: controller.signal });
-      if (!response.ok) return null;
-
-      const blob = await response.blob();
-      if (!blob.type.startsWith("image/")) {
-        return null;
-      }
-
-      return URL.createObjectURL(blob);
-    };
-
     const resolveLocalSource = async () => {
-      const candidates = [imageUrl];
-      if (!imageUrl.startsWith("blob:") && !imageUrl.startsWith("data:")) {
-        candidates.push(
-          `/api/download-asset?url=${encodeURIComponent(imageUrl)}`,
-        );
-        candidates.push(`/_next/image?url=${encodeURIComponent(imageUrl)}&w=2048&q=100`);
-      }
-
-      for (const candidate of candidates) {
-        try {
-          const blobUrl = await loadAsBlobUrl(candidate);
-          if (!blobUrl) continue;
-
-          if (cancelled) {
-            URL.revokeObjectURL(blobUrl);
-            return;
-          }
-
-          setLocalSource(blobUrl);
+      try {
+        const local = await resolveLocalImageUrl(imageUrl, controller.signal);
+        if (cancelled) {
+          if (local.startsWith("blob:")) URL.revokeObjectURL(local);
           return;
-        } catch {
-          continue;
         }
+        setLocalSource(local);
+      } catch (error) {
+        if (!isAbort(error)) throw error;
       }
-
-      if (!cancelled) setLocalSource(imageUrl);
     };
 
     void resolveLocalSource();
+    currentRemoteUrl.current = imageUrl;
 
     return () => {
       cancelled = true;
       controller.abort();
+      for (const url of resultBlobUrls.current) URL.revokeObjectURL(url);
+      resultBlobUrls.current = [];
       setLocalSource((prev) => {
         if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
         return null;
       });
     };
   }, [open, imageUrl]);
+
+  // Pick the default AI-tools resolution once the image's size is known.
+  useEffect(() => {
+    currentLocalUrl.current = localSource;
+    if (!localSource || !regionResolutions) return;
+    const image = new Image();
+    image.onload = () => {
+      setRegionChoice({
+        action: "isolate",
+        prompt: "",
+        resolution: resolutionForImage(image.naturalWidth, image.naturalHeight, regionResolutions),
+      });
+    };
+    image.src = localSource;
+  }, [localSource, regionResolutions]);
+
+  const regionCost =
+    regionChoice &&
+    canvasHost.costPreview({ kind: "advanced", op: "region_edit", resolution: regionChoice.resolution });
+
+  const handleRegionSubmit = useCallback(
+    async ({ getMaskedImage, cancellationSignal, updateOriginalSourceFns }: ObjectRemovalSubmit) => {
+      const choice = regionChoiceRef.current;
+      const localUrl = currentLocalUrl.current;
+      if (!choice || !localUrl) return;
+      setRegionError(null);
+      if (choice.action === "edit" && !choice.prompt.trim()) {
+        setRegionError("Describe the change for the marked object first.");
+        return;
+      }
+      try {
+        const markedImage = await buildMarkedCopy(localUrl, getMaskedImage("toDataURL"));
+        const response = await fetch("/api/edit-region", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            boardId,
+            previousSize: 0,
+            imageUrl: currentRemoteUrl.current,
+            markedImage,
+            action: choice.action,
+            prompt: choice.prompt,
+            resolution: choice.resolution,
+          }),
+          signal: cancellationSignal,
+        });
+        const payload = (await response.json()) as {
+          success?: boolean;
+          error?: string;
+          upgradeRequired?: boolean;
+          feature?: GenerationFeature;
+          results?: AdvancedOperationResult[];
+        };
+        const result = payload.results?.[0];
+        if (!response.ok || !payload.success || !result) {
+          if ([402, 403, 429].includes(response.status) && payload.upgradeRequired) {
+            canvasHost.onLimit({
+              feature: payload.feature ?? "IMAGE_GENERATION",
+              kind: response.status === 402 ? "out_of_credits" : "rate_limit",
+              severity: "warning",
+              message: payload.error ?? "Upgrade required to use AI tools.",
+              plan: null,
+            });
+          }
+          setRegionError(payload.error ?? `AI tools failed (${response.status})`);
+          return;
+        }
+        const local = await resolveLocalImageUrl(result.url, cancellationSignal);
+        if (local.startsWith("blob:")) resultBlobUrls.current.push(local);
+        await updateOriginalSourceFns.loadAndSetOriginalSource(local);
+        currentRemoteUrl.current = result.url;
+        currentLocalUrl.current = local;
+        canvasHost.onGenerationSettled();
+      } catch (error) {
+        if (isAbort(error)) return;
+        setRegionError(error instanceof Error ? error.message : "AI tools failed");
+      }
+    },
+    [boardId, canvasHost],
+  );
 
   const handleSave = useCallback(
     async (savedImageData: { imageBase64?: string; name?: string }) => {
@@ -255,7 +370,15 @@ export function ImageEditorModal({
                     TABS.FILTERS,
                     TABS.FINETUNE,
                     TABS.RESIZE,
+                    ...(regionResolutions ? [TABS.AI] : []),
                   ]}
+                  useAiTab={Boolean(regionResolutions)}
+                  ObjectRemoval={{
+                    onSubmitDraw: handleRegionSubmit as unknown as NonNullable<
+                      NonNullable<ComponentProps<typeof FilerobotImageEditor>["ObjectRemoval"]>["onSubmitDraw"]
+                    >,
+                  }}
+                  translations={AI_TOOL_TRANSLATIONS}
                   defaultTabId={TABS.ADJUST}
                   defaultToolId={TOOLS.CROP}
                   defaultSavedImageType="png"
@@ -271,6 +394,16 @@ export function ImageEditorModal({
               </div>
             )}
           </div>
+
+          {regionResolutions && regionChoice && (
+            <RegionEditBar
+              choice={regionChoice}
+              onChange={setRegionChoice}
+              resolutions={regionResolutions}
+              credits={regionCost ? regionCost.credits : null}
+              error={regionError}
+            />
+          )}
 
           {isSaving && (
             <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/40">

@@ -41,6 +41,7 @@ const EDGE_COLORS: Record<BoardNodeType, string> = {
   seedNode: "#ec4899",
   upscaleNode: "#10b981",
   removeBgNode: "#06b6d4",
+  layersNode: "#f43f5e",
   faceConsistencyNode: "#e11d48",
   scriptNode: "#6366f1",
   shotNode: "#14b8a6",
@@ -105,6 +106,7 @@ export type BoardNodeType =
   | "seedNode"
   | "upscaleNode"
   | "removeBgNode"
+  | "layersNode"
   | "faceConsistencyNode"
   | "scriptNode"
   | "shotNode"
@@ -185,6 +187,7 @@ interface BoardState {
   addSeedNode: (viewport?: Viewport) => void;
   addUpscaleNode: (viewport?: Viewport) => void;
   addRemoveBgNode: (viewport?: Viewport) => void;
+  addLayersNode: (viewport?: Viewport) => void;
   addFaceConsistencyNode: (viewport?: Viewport) => void;
   addScriptNode: (viewport?: Viewport) => void;
   addEntityNode: (viewport?: Viewport) => void;
@@ -625,6 +628,13 @@ function createBoardStore({
             type: "removeBgNode",
             position,
             data: { label: "Remove BG" },
+          };
+        case "layersNode":
+          return {
+            id: `layers-${timestamp}`,
+            type: "layersNode",
+            position,
+            data: { label: "Split into Layers" },
           };
         case "faceConsistencyNode":
           return {
@@ -1285,6 +1295,9 @@ function createBoardStore({
       },
       addRemoveBgNode: (viewport) => {
         get().createNodeWithType("removeBgNode", viewport);
+      },
+      addLayersNode: (viewport) => {
+        get().createNodeWithType("layersNode", viewport);
       },
       addFaceConsistencyNode: (viewport) => {
         get().createNodeWithType("faceConsistencyNode", viewport);

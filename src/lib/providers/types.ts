@@ -94,6 +94,15 @@ export type Provider = {
   // background removal and face consistency, or null if the provider has no
   // editing-capable image model.
   editingModel: string | null;
+  // Model key that splits one image into a background plus one transparent
+  // layer per element, all returned as assets of a single image task; null
+  // when the provider has none.
+  layersModel: string | null;
+  // Model key that isolates, removes or edits one object the user marked.
+  // It receives two reference images (the clean image, then a copy with the
+  // object painted red) and must honour `settings.background`; null when the
+  // provider has none.
+  regionEditModel: string | null;
   createImageTask(input: ImageTaskInput): Promise<TaskStart>;
   fetchImageTask(model: string, taskId: string, secret: string): Promise<TaskStatus>;
   parseImageCallback(model: string, payload: Record<string, unknown>): TaskStatus;

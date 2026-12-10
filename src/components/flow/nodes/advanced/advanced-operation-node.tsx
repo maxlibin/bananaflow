@@ -11,6 +11,7 @@ import { useBoardStore } from "../../../../stores/board-store";
 import { useCanvasHost } from "../../../canvas-host/context";
 import type { AdvancedOpId } from "../../../../lib/advanced-ops";
 import type { GenerationFeature } from "../../../../lib/host/features";
+import type { AdvancedOperationResult } from "../../../../lib/advanced-node-pipeline";
 
 export interface AdvancedOperationNodeProps {
   id: string;
@@ -32,6 +33,15 @@ export interface AdvancedOperationNodeProps {
   extraInputHandleId?: string;
   withInputHandle?: boolean;
   onCreateNode?: (nodeType: string) => void;
+  // Output resolution sent with the run, for cost preview.
+  resolution: string | undefined;
+  // Unit the price is quoted per (e.g. "layer"), or null for a flat price.
+  costUnit: string | null;
+  // Node data to store for the run's results; defaults to the first result
+  // as resultUrl / resultBlobPath / resultSize.
+  toNodeData?: (results: AdvancedOperationResult[]) => Record<string, unknown>;
+  // Replaces the default single-image preview.
+  renderResult?: () => ReactNode;
 }
 
 const AdvancedOperationNodeInner = (props: AdvancedOperationNodeProps) => {
@@ -43,7 +53,11 @@ const AdvancedOperationNodeInner = (props: AdvancedOperationNodeProps) => {
   const [runError, setRunError] = useState<string | null>(null);
 
   const canvasHost = useCanvasHost();
-  const estimatedCost = canvasHost.costPreview({ kind: "advanced", op: props.op });
+  const estimatedCost = canvasHost.costPreview({
+    kind: "advanced",
+    op: props.op,
+    resolution: props.resolution,
+  });
 
   const run = async () => {
     if (isRunning || isReadOnly) return;
@@ -76,9 +90,7 @@ const AdvancedOperationNodeInner = (props: AdvancedOperationNodeProps) => {
         error?: string;
         upgradeRequired?: boolean;
         feature?: GenerationFeature;
-        resultUrl?: string;
-        blobPath?: string;
-        sizeBytes?: number;
+        results?: AdvancedOperationResult[];
       };
 
       if (!res.ok || !payload.success) {
@@ -98,11 +110,18 @@ const AdvancedOperationNodeInner = (props: AdvancedOperationNodeProps) => {
         return;
       }
 
-      updateNodeData(props.id, {
-        resultUrl: payload.resultUrl,
-        resultBlobPath: payload.blobPath,
-        resultSize: payload.sizeBytes,
-      });
+      const results = payload.results ?? [];
+      const first = results[0];
+      if (!first) {
+        setRunError("The run returned no files");
+        return;
+      }
+      updateNodeData(
+        props.id,
+        props.toNodeData
+          ? props.toNodeData(results)
+          : { resultUrl: first.url, resultBlobPath: first.blobPath, resultSize: first.sizeBytes },
+      );
     } catch (error) {
       setRunError(error instanceof Error ? error.message : "Run failed");
     } finally {
@@ -150,7 +169,7 @@ const AdvancedOperationNodeInner = (props: AdvancedOperationNodeProps) => {
       <div className="space-y-2">
         {props.renderSettings?.()}
 
-        {props.resultUrl && (
+        {props.renderResult ? props.renderResult() : props.resultUrl && (
           <div className="rounded overflow-hidden border">
             <NextImage
               src={props.resultUrl}
@@ -178,7 +197,10 @@ const AdvancedOperationNodeInner = (props: AdvancedOperationNodeProps) => {
               ) : (
                 <>
                   <Sparkles className="h-3 w-3 mr-1" />
-                  Run{estimatedCost ? ` · ${estimatedCost.credits} cr` : ""}
+                  Run
+                  {estimatedCost
+                    ? ` · ${estimatedCost.credits} cr${props.costUnit ? ` / ${props.costUnit}` : ""}`
+                    : ""}
                 </>
               )}
             </Button>

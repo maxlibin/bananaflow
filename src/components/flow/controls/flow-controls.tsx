@@ -15,10 +15,12 @@ import {
   Film,
   Maximize2,
   Eraser,
+  Layers,
   User,
   ListVideo,
 } from "lucide-react";
 import { useBoardStore } from "../../../stores/board-store";
+import { useCanvasHost } from "../../canvas-host/context";
 
 export default function FlowControls() {
   const viewport = useViewport();
@@ -30,6 +32,8 @@ export default function FlowControls() {
   const addSeedNode = useBoardStore((state) => state.addSeedNode);
   const addUpscaleNode = useBoardStore((state) => state.addUpscaleNode);
   const addRemoveBgNode = useBoardStore((state) => state.addRemoveBgNode);
+  const addLayersNode = useBoardStore((state) => state.addLayersNode);
+  const offersLayers = useCanvasHost().models.layerResolutions !== null;
   const addFaceConsistencyNode = useBoardStore(
     (state) => state.addFaceConsistencyNode
   );
@@ -132,6 +136,19 @@ export default function FlowControls() {
             <p>Remove Background</p>
           </TooltipContent>
         </Tooltip>
+
+        {offersLayers && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ControlButton onClick={() => addLayersNode(viewport)}>
+                <Layers className="h-4 w-4" />
+              </ControlButton>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <p>Split into Layers</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
 
         <Tooltip>
           <TooltipTrigger asChild>

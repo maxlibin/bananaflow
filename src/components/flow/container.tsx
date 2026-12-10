@@ -22,6 +22,7 @@ import {
   SeedNode,
   UpscaleNode,
   RemoveBgNode,
+  LayersNode,
   FaceConsistencyNode,
   ScriptNode,
   ShotNode,
@@ -44,6 +45,7 @@ const nodeTypes = {
   seedNode: SeedNode,
   upscaleNode: UpscaleNode,
   removeBgNode: RemoveBgNode,
+  layersNode: LayersNode,
   faceConsistencyNode: FaceConsistencyNode,
   scriptNode: ScriptNode,
   shotNode: ShotNode,
@@ -104,6 +106,7 @@ export function FlowCanvas({ isReadOnly = false }: { isReadOnly?: boolean }) {
           sourceNode?.type === "seedNode" ||
           sourceNode?.type === "upscaleNode" ||
           sourceNode?.type === "removeBgNode" ||
+          sourceNode?.type === "layersNode" ||
           sourceNode?.type === "faceConsistencyNode"
         ) {
           connection.targetHandle = "images";

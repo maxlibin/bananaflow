@@ -60,7 +60,9 @@ export type CostPreviewInput =
       shots: VideoShot[] | null;
       hasImage: boolean;
     }
-  | { kind: "advanced"; op: AdvancedOpId }
+  // For layer_decomposition the price is per output file, since the model
+  // decides how many layers come back.
+  | { kind: "advanced"; op: AdvancedOpId; resolution: string | undefined }
   | { kind: "bulk"; model: string; count: number; resolution: string | undefined }
   | { kind: "speech"; model: string; characters: number };
 
