@@ -54,4 +54,6 @@ export const LOCAL_CANVAS_MODELS: CanvasModels = {
   video: [...GOOGLE_VIDEO_MODEL_OPTIONS, ...OPENAI_VIDEO_MODEL_OPTIONS],
   videoSettings: { ...GOOGLE_VIDEO_SETTING_OPTIONS, ...OPENAI_VIDEO_SETTING_OPTIONS },
   speech: speechOptions(LOCAL_SPEECH_MODELS),
+  layerResolutions: null,
+  regionEditResolutions: null,
 };

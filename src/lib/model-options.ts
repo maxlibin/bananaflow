@@ -70,6 +70,12 @@ export type CanvasModels = {
   video: VideoModelOption[];
   videoSettings: Record<string, VideoSettingOptions>;
   speech: SpeechModelOption[];
+  // Output resolutions for the Split into Layers node, or null when no
+  // provider offers layer decomposition (the node is then hidden).
+  layerResolutions: string[] | null;
+  // Output resolutions for the image editor's AI tools (isolate, remove or
+  // edit a marked object), or null when no provider offers them.
+  regionEditResolutions: string[] | null;
 };
 
 const OPENAI_IMAGE_SETTINGS: ImageSettingOptions = {

@@ -261,6 +261,8 @@ export const googleProvider: Provider = {
     envVarName: "GOOGLE_API_KEY",
   },
   editingModel: "google/gemini-2.5-flash-image",
+  layersModel: null,
+  regionEditModel: null,
   createImageTask,
   async fetchImageTask(model) {
     throw new UnknownModelError(`${model} (Gemini images do not create asynchronous tasks)`);

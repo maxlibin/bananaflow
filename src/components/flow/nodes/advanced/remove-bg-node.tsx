@@ -48,6 +48,8 @@ const RemoveBgNode = memo(
         resultSize={data.resultSize}
         onDelete={data.onDelete}
         onCreateNode={data.onCreateNode}
+        resolution={undefined}
+        costUnit={null}
         validationError={imageUrl ? null : "Connect an image."}
         buildPayload={() => {
           if (!imageUrl) return null;

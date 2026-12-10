@@ -229,6 +229,8 @@ export const openaiProvider: Provider = {
     envVarName: "OPENAI_API_KEY",
   },
   editingModel: "openai/gpt-image-1",
+  layersModel: null,
+  regionEditModel: null,
   createImageTask,
   async fetchImageTask(model) {
     // Image generation is synchronous; nothing is ever pending.

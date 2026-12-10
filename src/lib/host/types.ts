@@ -60,6 +60,8 @@ export type GenerationRequest =
       requestId: string;
       op: AdvancedOpId;
       feature: GenerationFeature;
+      // Output resolution tier, for ops that take one (layer decomposition).
+      resolution: string | undefined;
     }
   | {
       kind: "bulk";
@@ -121,8 +123,21 @@ export type GenerationOutcome =
       op: AdvancedOpId;
       feature: GenerationFeature;
       boardId: string;
-      blobPath: string;
+      // Every file the op produced; layer decomposition returns several.
+      blobPaths: string[];
+      resolution: string | undefined;
+      // What beforeGenerate reserved; the host settles it against blobPaths.
+      reservedMicro: bigint;
       metadata: Record<string, string | number>;
+    }
+  | {
+      // The op failed, was cancelled or was refused after its reservation.
+      kind: "advanced";
+      status: "failed";
+      userId: string;
+      requestId: string;
+      op: AdvancedOpId;
+      reservedMicro: bigint;
     }
   | {
       kind: "bulk";
