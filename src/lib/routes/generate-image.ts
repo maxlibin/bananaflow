@@ -131,6 +131,7 @@ export function createGenerateImageRoute(host: HostAdapter) {
       boardId,
       model,
       variants,
+      resolution: typeof settings.imageResolution === "string" ? settings.imageResolution : undefined,
     });
     if (!decision.ok) {
       return denialResponse(decision);

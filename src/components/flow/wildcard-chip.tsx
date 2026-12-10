@@ -8,9 +8,10 @@ import { useCanvasHost } from "../canvas-host/context";
 type WildcardChipProps = {
   prompt: string;
   model: string;
+  resolution: string;
 };
 
-export function WildcardChip({ prompt, model }: WildcardChipProps) {
+export function WildcardChip({ prompt, model, resolution }: WildcardChipProps) {
   const canvasHost = useCanvasHost();
   const [state, setState] = useState<{
     count: number;
@@ -44,7 +45,7 @@ export function WildcardChip({ prompt, model }: WildcardChipProps) {
   }
   if (state.count <= 1) return null;
 
-  const cost = canvasHost.costPreview({ kind: "bulk", model, count: state.count });
+  const cost = canvasHost.costPreview({ kind: "bulk", model, count: state.count, resolution });
   return (
     <div className="text-[11px] text-muted-foreground">
       → {state.count} prompts{cost ? ` · ${cost.credits} credits` : ""}

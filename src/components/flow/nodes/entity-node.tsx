@@ -58,7 +58,12 @@ const EntityNode = memo(({ id, data, isConnectable, selected }: EntityNodeProps)
 
   const Icon = KIND_ICONS[data.kind];
   const isGenerating = data.result?.status === "generating";
-  const sheetCost = canvasHost.costPreview({ kind: "image", model: sheetModel, count: 1 });
+  const sheetCost = canvasHost.costPreview({
+    kind: "image",
+    model: sheetModel,
+    count: 1,
+    resolution: undefined,
+  });
   const boardImages = collectBoardMedia(nodes).filter(
     (item) => item.type === "image" && !data.images.some((image) => image.imageUrl === item.url),
   );

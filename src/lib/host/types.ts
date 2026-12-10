@@ -40,6 +40,8 @@ export type GenerationRequest =
       boardId: string;
       model: string;
       variants: number;
+      // The imageResolution setting sent to the provider.
+      resolution: string | undefined;
     }
   | {
       kind: "video";
@@ -66,6 +68,7 @@ export type GenerationRequest =
       boardId: string;
       model: string;
       count: number;
+      resolution: string | undefined;
     }
   | {
       kind: "speech";
