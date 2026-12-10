@@ -18,6 +18,7 @@ export type ImageSettingOptions = {
   styles?: string[];
   renderingSpeeds?: string[];
   outputFormats?: string[];
+  backgrounds?: string[];
   variantCounts?: number[];
 };
 

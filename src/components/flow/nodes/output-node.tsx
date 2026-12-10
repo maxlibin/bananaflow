@@ -95,6 +95,7 @@ type ModelSettings = {
   style: string;
   renderingSpeed: string;
   outputFormat: string;
+  background: string;
   nVariants: number;
 };
 
@@ -106,6 +107,7 @@ const DEFAULT_MODEL_SETTINGS: ModelSettings = {
   style: "AUTO",
   renderingSpeed: "BALANCED",
   outputFormat: "png",
+  background: "auto",
   nVariants: 1,
 };
 
@@ -221,6 +223,7 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
     kind: "image",
     model: selectedModel,
     count: modelSettings.nVariants,
+    resolution: modelSettings.imageResolution,
   });
 
   const generatedResult = data.result;
@@ -530,6 +533,12 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
         next.outputFormat = settingsOptions.outputFormats[0];
       }
       if (
+        settingsOptions.backgrounds &&
+        !settingsOptions.backgrounds.includes(next.background)
+      ) {
+        next.background = settingsOptions.backgrounds[0];
+      }
+      if (
         settingsOptions.variantCounts &&
         !settingsOptions.variantCounts.includes(next.nVariants)
       ) {
@@ -551,6 +560,7 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
     settingsOptions.renderingSpeeds,
     settingsOptions.styles,
     settingsOptions.outputFormats,
+    settingsOptions.backgrounds,
   ]);
 
   useEffect(() => {
@@ -765,6 +775,7 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
             settingsOptions.styles ||
             settingsOptions.renderingSpeeds ||
             settingsOptions.outputFormats ||
+            settingsOptions.backgrounds ||
             settingsOptions.variantCounts) &&
             showSettings && (
             <div className="rounded-md border bg-muted/30 p-2">
@@ -932,6 +943,27 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
                   </div>
                 )}
 
+                {settingsOptions.backgrounds && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] text-muted-foreground">Background</div>
+                    <Select
+                      value={modelSettings.background}
+                      onValueChange={(value) => updateSettings({ background: value })}
+                    >
+                      <SelectTrigger className="h-7 text-[11px]" data-testid="image-background-select">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {settingsOptions.backgrounds.map((background) => (
+                          <SelectItem key={background} value={background} className="text-xs">
+                            {background}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
                 {settingsOptions.variantCounts && (
                   <div className="space-y-1">
                     <div className="text-[10px] text-muted-foreground">Variants</div>
@@ -1086,6 +1118,7 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
               settingsOptions.styles ||
               settingsOptions.renderingSpeeds ||
               settingsOptions.outputFormats ||
+              settingsOptions.backgrounds ||
               settingsOptions.variantCounts) && (
               <Button
                 type="button"
@@ -1161,7 +1194,11 @@ function OutputNode({ id, data, isConnectable, selected }: OutputNodeProps) {
                 {connectedData.prompt}
               </div>
             )}
-            <WildcardChip prompt={connectedData.prompt} model={selectedModel} />
+            <WildcardChip
+              prompt={connectedData.prompt}
+              model={selectedModel}
+              resolution={modelSettings.imageResolution}
+            />
           </div>
         )}
 

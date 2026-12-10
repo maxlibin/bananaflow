@@ -89,6 +89,10 @@ export function createBulkGenerateRoute(host: HostAdapter) {
       );
     }
 
+    const settingsObj =
+      settings && typeof settings === "object"
+        ? (settings as Record<string, unknown>)
+        : {};
     const bulkRunId = createId();
     const decision = await host.policy.beforeGenerate({
       kind: "bulk",
@@ -97,16 +101,14 @@ export function createBulkGenerateRoute(host: HostAdapter) {
       boardId,
       model,
       count: expansion.count,
+      resolution:
+        typeof settingsObj.imageResolution === "string" ? settingsObj.imageResolution : undefined,
     });
     if (!decision.ok) {
       return denialResponse(decision);
     }
     const requiredMicro = decision.reservedMicro;
 
-    const settingsObj =
-      settings && typeof settings === "object"
-        ? (settings as Record<string, unknown>)
-        : {};
     const imageRefs = Array.isArray(images) ? images : [];
 
     const created = await host.db.transaction(async (tx) => {

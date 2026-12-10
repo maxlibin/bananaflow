@@ -48,7 +48,9 @@ export type CanvasActions = {
 };
 
 export type CostPreviewInput =
-  | { kind: "image"; model: string; count: number }
+  // `resolution` is the node's imageResolution setting, for hosts that
+  // price by output size.
+  | { kind: "image"; model: string; count: number; resolution: string | undefined }
   // The node's settings as sent to /api/generate-video; the host prices them
   // the way the server will (resolveVideoSettings + describeVideoTask).
   | {
@@ -59,7 +61,7 @@ export type CostPreviewInput =
       hasImage: boolean;
     }
   | { kind: "advanced"; op: AdvancedOpId }
-  | { kind: "bulk"; model: string; count: number }
+  | { kind: "bulk"; model: string; count: number; resolution: string | undefined }
   | { kind: "speech"; model: string; characters: number };
 
 // Whole credits, not rounded. Render sites apply their own rounding.

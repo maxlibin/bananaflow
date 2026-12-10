@@ -8,6 +8,7 @@ export interface ImageModelSettings {
   style?: string;
   renderingSpeed?: string;
   outputFormat?: string;
+  background?: string;
   nVariants?: number;
 }
 
